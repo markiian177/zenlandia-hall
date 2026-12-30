@@ -20,6 +20,7 @@
   import ShortcutsDialog from './ShortcutsDialog.svelte';
   import StatusBar from './StatusBar.svelte';
   import TourOverlay from './TourOverlay.svelte';
+  import UpdateBanner from './UpdateBanner.svelte';
   import Icon from '../lib/ui/Icon.svelte';
 
   const data = $derived(world.data);
@@ -151,6 +152,7 @@
   <ShortcutsDialog />
   <SectionHelpDialog />
   <TourOverlay />
+  <UpdateBanner />
 {/if}
 
 <style>

@@ -2,6 +2,7 @@
   import { fmtTime } from '../lib/format.ts';
   import { sound } from '../lib/sound.ts';
   import { app } from '../lib/stores/app.svelte.ts';
+  import { updater } from '../lib/stores/updater.svelte.ts';
   import { world } from '../lib/stores/world.svelte.ts';
   import Icon from '../lib/ui/Icon.svelte';
 
@@ -66,6 +67,32 @@
     {/if}
   </span>
   <button class="item action" type="button" onclick={() => void world.openMaintenance()}>{app.t('status.maintenance')}</button>
+  {#if updater.currentVersion || updater.hasUpdate}
+    <button
+      class="item action num"
+      class:update-ready={updater.hasUpdate}
+      type="button"
+      disabled={updater.busy}
+      title={updater.hasUpdate
+        ? `${app.t('updater.updateAvailableShort')}: v${updater.availableVersion}`
+        : app.t('updater.checkTitle')}
+      onclick={() => {
+        if (updater.hasUpdate) {
+          updater.reopenBanner();
+        } else {
+          void updater.checkForUpdates(true);
+        }
+      }}
+    >
+      <Icon name={updater.hasUpdate ? 'download' : 'refresh'} size={13} />
+      {#if updater.currentVersion}
+        v{updater.currentVersion}
+      {/if}
+      {#if updater.hasUpdate}
+        → v{updater.availableVersion}
+      {/if}
+    </button>
+  {/if}
 </footer>
 
 <style>
@@ -114,5 +141,10 @@
 
   .action:disabled {
     color: var(--text-3);
+  }
+
+  .update-ready {
+    color: var(--accent);
+    font-weight: 600;
   }
 </style>

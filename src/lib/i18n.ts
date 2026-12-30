@@ -236,7 +236,25 @@ export const UK = {
 
   'palette.startTour': 'Пройти тур по інтерфейсу',
   'palette.openHelp': 'Допомога для поточної вкладки',
+  'palette.checkUpdates': 'Перевірити оновлення',
   'shortcuts.helpTab': 'Допомога для поточної вкладки',
+
+  'updater.availableTitle': 'Доступне оновлення',
+  'updater.availableBody': 'Завантажити та встановити нову версію застосунку із подальшим перезапуском?',
+  'updater.installNow': 'Оновити й перезапустити',
+  'updater.later': 'Пізніше',
+  'updater.downloading': 'Завантаження оновлення…',
+  'updater.ready': 'Оновлення встановлено. Перезапустіть застосунок, щоб застосувати зміни.',
+  'updater.relaunch': 'Перезапустити зараз',
+  'updater.retry': 'Спробувати ще раз',
+  'updater.upToDate': 'У вас встановлена найновіша версія.',
+  'updater.checkTitle': 'Перевірити оновлення',
+  'updater.updateAvailableShort': 'Доступне оновлення',
+  'updater.devOrBrowser': 'Перевірка оновлень доступна лише у встановленій production-версії застосунку.',
+  'updater.checkFailed': 'Не вдалося перевірити оновлення',
+  'updater.installFailed': 'Не вдалося встановити оновлення',
+  'updater.close': 'Закрити сповіщення про оновлення',
+  'updater.releaseNotes': 'Що нового',
 } as const;
 
 export type TranslationKey = keyof typeof UK;
@@ -475,7 +493,25 @@ export const EN: Record<TranslationKey, string> = {
 
   'palette.startTour': 'Take interactive tour',
   'palette.openHelp': 'Help for current tab',
+  'palette.checkUpdates': 'Check for updates',
   'shortcuts.helpTab': 'Help for current tab',
+
+  'updater.availableTitle': 'Update available',
+  'updater.availableBody': 'Download and install the new version of the app and restart?',
+  'updater.installNow': 'Update & restart',
+  'updater.later': 'Later',
+  'updater.downloading': 'Downloading update…',
+  'updater.ready': 'Update installed. Restart the app to apply changes.',
+  'updater.relaunch': 'Restart now',
+  'updater.retry': 'Retry',
+  'updater.upToDate': 'You are running the latest version.',
+  'updater.checkTitle': 'Check for updates',
+  'updater.updateAvailableShort': 'Update available',
+  'updater.devOrBrowser': 'Update checks are only available in the installed production build.',
+  'updater.checkFailed': 'Failed to check for updates',
+  'updater.installFailed': 'Failed to install update',
+  'updater.close': 'Close update notice',
+  'updater.releaseNotes': 'Release notes',
 };
 
 export const DICTS: Record<Locale, Record<TranslationKey, string>> = { uk: UK, en: EN };
