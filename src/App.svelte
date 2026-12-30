@@ -5,13 +5,18 @@
   import Shell from './components/Shell.svelte';
   import ToastHost from './components/ToastHost.svelte';
   import { app } from './lib/stores/app.svelte.ts';
+  import { updater } from './lib/stores/updater.svelte.ts';
   import { world } from './lib/stores/world.svelte.ts';
 
   onMount(() => {
     void (async () => {
       await app.init();
-      if (app.tauri) await world.start();
+      if (app.tauri) {
+        await updater.loadVersion();
+        await world.start();
+      }
     })();
+    return updater.scheduleAutoCheck(3000);
   });
 </script>
 

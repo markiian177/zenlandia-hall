@@ -3,6 +3,7 @@
   import type { SectionId } from '../lib/sections.ts';
   import { sound } from '../lib/sound.ts';
   import { app } from '../lib/stores/app.svelte.ts';
+  import { updater } from '../lib/stores/updater.svelte.ts';
   import { world } from '../lib/stores/world.svelte.ts';
   import Icon from '../lib/ui/Icon.svelte';
   import type { IconName } from '../lib/ui/icons.ts';
@@ -150,6 +151,16 @@
         shortcut: '?',
         run: () => {
           app.shortcutsOpen = true;
+        },
+      },
+      {
+        id: 'act:checkUpdates',
+        group: 'actions',
+        label: app.t('palette.checkUpdates'),
+        icon: 'refresh',
+        disabled: updater.busy,
+        run: () => {
+          void updater.checkForUpdates(true);
         },
       },
     ];
