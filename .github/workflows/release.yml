@@ -9,51 +9,68 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    name: Build & Publish Windows Release
-    runs-on: windows-latest
+  check:
+    name: Check version tag
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.check_tag.outputs.should_release }}
+      version: ${{ steps.check_tag.outputs.version }}
+      tag: ${{ steps.check_tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Check version tag
+      - name: Check if tag already exists
         id: check_tag
-        shell: pwsh
+        shell: bash
         run: |
-          $pkg = Get-Content -Raw -Path 'package.json' | ConvertFrom-Json
-          $version = $pkg.version
-          $tag = "v$version"
-          Write-Output "Checking whether tag $tag already exists on origin..."
-          $remoteTag = git ls-remote --tags origin "refs/tags/$tag"
-          if ($LASTEXITCODE -ne 0) {
-            throw "git ls-remote failed with exit code $LASTEXITCODE"
-          }
-          "version=$version" >> $env:GITHUB_OUTPUT
-          "tag=$tag" >> $env:GITHUB_OUTPUT
-          if ([string]::IsNullOrWhiteSpace($remoteTag)) {
-            Write-Output "New version $version detected — proceeding with release build."
-            "should_release=true" >> $env:GITHUB_OUTPUT
-          } else {
-            Write-Output "Tag $tag already exists — skipping release build."
-            "should_release=false" >> $env:GITHUB_OUTPUT
-          }
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="v${VERSION}"
+          echo "Checking whether tag ${TAG} already exists on origin..."
+          REMOTE_TAG="$(git ls-remote --tags origin "refs/tags/${TAG}")"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          if [ -z "$REMOTE_TAG" ]; then
+            echo "New version ${VERSION} detected — proceeding with release build."
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Tag ${TAG} already exists — skipping release build."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build & Publish (${{ matrix.os }})
+    needs: check
+    if: needs.check.outputs.should_release == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: '--bundles nsis,msi'
+          - os: ubuntu-22.04
+            args: '--bundles deb,appimage'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
-        if: steps.check_tag.outputs.should_release == 'true'
         with:
           node-version: '22'
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
-        if: steps.check_tag.outputs.should_release == 'true'
+
+      - name: Install Linux Tauri dependencies
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
 
       - name: Install npm dependencies
-        if: steps.check_tag.outputs.should_release == 'true'
         run: npm ci
 
       - name: Build and publish Tauri release
-        if: steps.check_tag.outputs.should_release == 'true'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -65,4 +82,4 @@ jobs:
           releaseBody: 'Автоматична релізна збірка «Залу підрахунку» v__VERSION__.'
           releaseDraft: false
           prerelease: false
-          args: --bundles nsis,msi
+          args: ${{ matrix.args }}
