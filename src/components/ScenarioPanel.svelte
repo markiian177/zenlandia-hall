@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { WorldData } from '../engine/types.ts';
-  import { downloadJson, MAX_SCENARIO_BYTES, pickFile, readFileAsText, SCENARIO_ACCEPT, slugifyFileName } from '../lib/files.ts';
+  import { MAX_SCENARIO_BYTES, pickFile, readFileAsText, saveJsonWithDialog, SCENARIO_ACCEPT, slugifyFileName } from '../lib/files.ts';
   import { fmtBytes, fmtInt } from '../lib/format.ts';
+  import { app } from '../lib/stores/app.svelte.ts';
   import { toast } from '../lib/stores/toast.svelte.ts';
   import { world } from '../lib/stores/world.svelte.ts';
   import Icon from '../lib/ui/Icon.svelte';
@@ -72,6 +73,16 @@
   }
 
   const assetCount = $derived(Object.keys(world.assetUrls).length);
+  let archiveCounts = $state({ elections: 0, votes: 0, events: 0 });
+
+  $effect(() => {
+    // Оновлюємо лічильники архіву, коли змінюються вибори або активний світ.
+    void world.elections.length;
+    void world.active?.id;
+    void world.getArchiveCounts().then((counts) => {
+      archiveCounts = counts;
+    });
+  });
 
   async function doExport(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -80,9 +91,16 @@
       const name = exportName.trim() || world.active?.name || 'Сценарій';
       const scenario = await world.buildScenarioExport(name, exportDescription, { includeUnderlay });
       if (!scenario) return;
-      const fileName = `${slugifyFileName(name)}${SCENARIO_EXTENSION}`;
-      downloadJson(scenario, fileName);
-      toast.ok(`Сценарій експортовано у файл ${fileName}`);
+      const defaultFile = `${slugifyFileName(name)}${SCENARIO_EXTENSION}`;
+      const saved = await saveJsonWithDialog(scenario, defaultFile, {
+        title: app.t('scenario.exportDialogTitle'),
+        filterName: app.t('scenario.exportFilterName'),
+        extensions: ['zenscenario', 'json'],
+      });
+      if (!saved.saved) return;
+      toast.ok(`${app.t('scenario.exportSaved')} ${saved.path ?? saved.fileName ?? defaultFile}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Не вдалося зберегти сценарій');
     } finally {
       exporting = false;
     }
@@ -171,8 +189,7 @@
   <section class="card">
     <h2>Поточний сценарій</h2>
     <p class="muted desc">
-      Сценарій включає партії, політиків, регіони, популярність, стосунки партій, контури карти, правила держави та всі вбудовані
-      зображення (у форматі base64) в одному самодостатньому файлі <code>{SCENARIO_EXTENSION}</code>.
+      {app.t('scenario.currentDesc')} <code>{SCENARIO_EXTENSION}</code>
     </p>
 
     <dl class="passport">
@@ -182,6 +199,9 @@
       <div><dt>Стосунків</dt><dd class="num">{fmtInt(data.relations.length)}</dd></div>
       <div><dt>Контурів без регіону</dt><dd class="num">{fmtInt(data.shapes.length)}</dd></div>
       <div><dt>Зображень</dt><dd class="num">{fmtInt(assetCount)}</dd></div>
+      <div><dt>{app.t('scenario.statElections')}</dt><dd class="num">{fmtInt(archiveCounts.elections)}</dd></div>
+      <div><dt>{app.t('scenario.statVotes')}</dt><dd class="num">{fmtInt(archiveCounts.votes)}</dd></div>
+      <div><dt>{app.t('scenario.statEvents')}</dt><dd class="num">{fmtInt(archiveCounts.events)}</dd></div>
     </dl>
 
     <div class="maint-row">
@@ -242,7 +262,15 @@
           <div><dt>Стосунків</dt><dd class="num">{imported.relations.length}</dd></div>
           <div><dt>Контурів</dt><dd class="num">{imported.shapes.length}</dd></div>
           <div><dt>Зображень</dt><dd class="num">{imported.assets.length}</dd></div>
+          {#if imported.archive}
+            <div><dt>{app.t('scenario.statElections')}</dt><dd class="num">{imported.archive.elections.length}</dd></div>
+            <div><dt>{app.t('scenario.statVotes')}</dt><dd class="num">{imported.archive.votes.length}</dd></div>
+            <div><dt>{app.t('scenario.statEvents')}</dt><dd class="num">{imported.archive.events.length}</dd></div>
+          {/if}
         </dl>
+        {#if imported.archive}
+          <p class="muted desc">{app.t('scenario.importArchiveNote')}</p>
+        {/if}
 
         <div class="import-actions">
           <div class="new-world-row">

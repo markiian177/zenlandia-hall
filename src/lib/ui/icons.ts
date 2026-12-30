@@ -59,6 +59,8 @@ export const ICONS = {
   help: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7', 'M12 17h0.01'],
   play: ['M7 5l12 7-12 7z'],
   refresh: ['M20 11a8 8 0 1 0 2 5.3', 'M20 4v7h-7'],
+  expand: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'],
+  minus: ['M5 12h14'],
 } as const;
 
 export type IconName = keyof typeof ICONS;

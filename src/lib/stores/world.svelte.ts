@@ -196,10 +196,11 @@ class WorldStore {
     }
   }
 
-  /** Експортує реєстр поточного світу у самодостатній об’єкт ScenarioFile. */
+  /** Експортує весь світ (реєстр, налаштування, стан, зображення та архів) у самодостатній об’єкт ScenarioFile. */
   async buildScenarioExport(rawName?: string, description?: string, options?: { includeUnderlay?: boolean }): Promise<ScenarioFile | null> {
     if (!this.active) return null;
     try {
+      await campaign.flush();
       const name = (rawName ?? this.active.name).trim() || this.active.name;
       return await exportScenario(tauriDb, name, { description, includeUnderlay: options?.includeUnderlay });
     } catch (error) {
@@ -208,14 +209,35 @@ class WorldStore {
     }
   }
 
-  /** Замінює реєстр поточного світу вмістом сценарію .zenscenario (з резервною копією та Undo). */
+  /** Повертає кількість записів в архіві поточного світу (вибори, голосування, події). */
+  async getArchiveCounts(): Promise<{ elections: number; votes: number; events: number }> {
+    if (!this.active) return { elections: 0, votes: 0, events: 0 };
+    try {
+      const [eRows, vRows, evRows] = await Promise.all([
+        bridge.select('SELECT COUNT(*) AS cnt FROM elections'),
+        bridge.select('SELECT COUNT(*) AS cnt FROM votes'),
+        bridge.select('SELECT COUNT(*) AS cnt FROM events'),
+      ]);
+      return {
+        elections: Number(eRows[0]?.cnt ?? 0),
+        votes: Number(vRows[0]?.cnt ?? 0),
+        events: Number(evRows[0]?.cnt ?? 0),
+      };
+    } catch {
+      return { elections: this.elections.length, votes: 0, events: 0 };
+    }
+  }
+
+  /** Замінює поточний світ вмістом сценарію .zenscenario (з резервною копією та Undo). */
   async applyScenario(scenario: ScenarioFile): Promise<boolean> {
     const services = this.#services;
     if (!services) return false;
+    const hasArchive = scenario.archive !== undefined;
     const confirmed = await dialog.confirm({
       title: `Імпортувати сценарій «${scenario.name}»?`,
-      message:
-        'Поточні партії, політики, регіони, стосунки й контури карти будуть замінені даними зі сценарію. Архів виборів і голосувань залишиться без змін. Перед імпортом буде створено резервну копію, а саму дію можна скасувати (Ctrl+Z).',
+      message: hasArchive
+        ? 'Поточні партії, політики, регіони, стосунки, контури карти, налаштування, стан світу та архів (вибори, голосування, події) будуть замінені даними зі сценарію. Перед імпортом буде створено резервну копію, а саму дію можна скасувати (Ctrl+Z).'
+        : 'Поточні партії, політики, регіони, стосунки й контури карти будуть замінені даними зі сценарію. Архів виборів і голосувань залишиться без змін. Перед імпортом буде створено резервну копію, а саму дію можна скасувати (Ctrl+Z).',
       confirmLabel: 'Імпортувати',
       danger: true,
     });
@@ -226,7 +248,7 @@ class WorldStore {
         return true;
       },
       'pre-destructive',
-      { reloadAssets: true, ensureGeometry: true },
+      { reloadAssets: true, ensureGeometry: true, reloadCampaign: true },
     );
     if (done) toast.ok(`Сценарій «${scenario.name}» імпортовано`);
     return done === true;
@@ -323,7 +345,7 @@ class WorldStore {
   async act<T>(
     action: (services: Services) => Promise<T>,
     checkpoint?: BackupTrigger,
-    options?: { reloadAssets?: boolean; ensureGeometry?: boolean },
+    options?: { reloadAssets?: boolean; ensureGeometry?: boolean; reloadCampaign?: boolean },
   ): Promise<T | undefined> {
     const services = this.#services;
     if (!services) return undefined;
@@ -337,6 +359,9 @@ class WorldStore {
         services.journal.state(),
         services.elections.list(),
       ]);
+      if (options?.reloadCampaign) {
+        await campaign.load(services);
+      }
       if (options?.reloadAssets) {
         const nextUrls = await loadAssetUrls();
         const prevUrls = this.assetUrls;
@@ -354,12 +379,20 @@ class WorldStore {
   }
 
   async undo(): Promise<void> {
-    const label = await this.act((services) => services.journal.undo(), undefined, { reloadAssets: true, ensureGeometry: true });
+    const label = await this.act((services) => services.journal.undo(), undefined, {
+      reloadAssets: true,
+      ensureGeometry: true,
+      reloadCampaign: true,
+    });
     if (label) toast.info(`Скасовано: ${label}`);
   }
 
   async redo(): Promise<void> {
-    const label = await this.act((services) => services.journal.redo(), undefined, { reloadAssets: true, ensureGeometry: true });
+    const label = await this.act((services) => services.journal.redo(), undefined, {
+      reloadAssets: true,
+      ensureGeometry: true,
+      reloadCampaign: true,
+    });
     if (label) toast.info(`Повторено: ${label}`);
   }
 

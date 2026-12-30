@@ -18,6 +18,7 @@ export * from './overrides.ts';
 export * from './parliament.ts';
 export * from './presidential.ts';
 export * from './regime.ts';
+export * from './regional-preview.ts';
 export * from './rng.ts';
 export * from './seats.ts';
 export * from './senate.ts';

@@ -65,4 +65,5 @@ export const bridge = {
   transaction: (statements: Statement[]) => invoke<number>('db_tx', { statements }),
   getAppSettings: () => invoke<AppSettings>('get_app_settings'),
   setAppSettings: (settings: AppSettings) => invoke<void>('set_app_settings', { settings }),
+  saveTextFile: (path: string, contents: string) => invoke<void>('save_text_file', { path, contents }),
 };

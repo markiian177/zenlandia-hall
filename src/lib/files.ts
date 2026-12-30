@@ -1,4 +1,5 @@
-// Допоміжні функції для роботи з файлами через стандартні API браузера (без додаткових залежностей).
+// Допоміжні функції для роботи з файлами (нативний діалог ОС у Tauri + браузерний фолбек).
+import { bridge, isTauri } from './bridge.ts';
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 МБ
 export const MAX_SCENARIO_BYTES = 40 * 1024 * 1024; // 40 МБ
@@ -130,6 +131,58 @@ export function downloadJson(data: unknown, filename: string): void {
   const json = JSON.stringify(data, null, 2);
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
   downloadBlob(blob, filename);
+}
+
+export interface SaveJsonResult {
+  saved: boolean;
+  path?: string;
+  fileName?: string;
+}
+
+/** Витягує назву файлу зі шляху незалежно від роздільника (`/` або `\`). */
+export function baseFileName(filePath: string): string {
+  const parts = filePath.split(/[\\/]/);
+  return parts[parts.length - 1] || filePath;
+}
+
+/**
+ * Зберігає JSON через нативний діалог «Зберегти як» у Tauri 2.
+ * У звичайному браузері використовує стандартний blob-download.
+ */
+export async function saveJsonWithDialog(
+  data: unknown,
+  defaultFilename: string,
+  options?: { title?: string; filterName?: string; extensions?: string[] },
+): Promise<SaveJsonResult> {
+  if (!isTauri()) {
+    downloadJson(data, defaultFilename);
+    return { saved: true, fileName: defaultFilename };
+  }
+
+  const { save } = await import('@tauri-apps/plugin-dialog');
+  const selected = await save({
+    defaultPath: defaultFilename,
+    title: options?.title,
+    filters: [
+      {
+        name: options?.filterName ?? 'Zenlandia Scenario',
+        extensions: options?.extensions ?? ['zenscenario', 'json'],
+      },
+    ],
+  });
+
+  if (!selected) return { saved: false };
+
+  // На Linux (GTK) користувач може ввести назву без розширення — акуратно додаємо основне.
+  const primaryExt = options?.extensions?.[0];
+  let finalPath = selected;
+  if (primaryExt && !/\.[a-z0-9]+$/i.test(baseFileName(finalPath))) {
+    finalPath = `${finalPath}.${primaryExt}`;
+  }
+
+  const json = JSON.stringify(data, null, 2);
+  await bridge.saveTextFile(finalPath, json);
+  return { saved: true, path: finalPath, fileName: baseFileName(finalPath) };
 }
 
 /** Готує безпечне ім'я файлу (кирилиця, латиниця, цифри, дефіс, підкреслення). */
