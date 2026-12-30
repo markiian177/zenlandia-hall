@@ -95,6 +95,13 @@ function weight(candidate: Candidate, region: Region, godMode: GodMode, national
   let score = adjust.rating * 2 + (adjust.modifier + adjust.influence) * 2;
   if (candidate.partyId) score += region.popularity[candidate.partyId] ?? 0;
   if (region.nativeLeaderId === candidate.personId) score += NATIVE_BONUS;
+  const regionShifts = godMode.regionShift[region.id];
+  if (regionShifts) {
+    score += regionShifts[candidate.personId] ?? 0;
+    if (candidate.partyId && candidate.partyId !== candidate.personId) {
+      score += regionShifts[candidate.partyId] ?? 0;
+    }
+  }
   return Math.max(MIN_WEIGHT, score) * nationalFactor * regionalFactor;
 }
 

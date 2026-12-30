@@ -1,7 +1,9 @@
 <script lang="ts">
   import { ADVANCEMENT_PRESETS } from '../lib/campaign.ts';
   import type { CampaignKind } from '../lib/campaign.ts';
-  import { defaultCandidates } from '../engine/presidential.ts';
+  import { defaultCandidates, registerCandidates } from '../engine/presidential.ts';
+  import { computeRegionalLeaderPreviews } from '../engine/regional-preview.ts';
+  import type { PreviewSubject } from '../engine/regional-preview.ts';
   import {
     candidateAdjust,
     partyAdjust,
@@ -17,8 +19,11 @@
   import type { SystemId } from '../engine/systems.ts';
   import type { WorldData } from '../engine/types.ts';
   import { fmtPercent, fmtSigned } from '../lib/format.ts';
+  import { app } from '../lib/stores/app.svelte.ts';
   import { campaign } from '../lib/stores/campaign.svelte.ts';
+  import Icon from '../lib/ui/Icon.svelte';
   import AdjustRow from './AdjustRow.svelte';
+  import RegionalShiftMap from './RegionalShiftMap.svelte';
 
   interface Props {
     kind: CampaignKind;
@@ -35,13 +40,57 @@
   const registered = $derived(campaign.presidential.registered ?? defaultCandidates(data.parties, data.people).map((candidate) => candidate.personId));
 
   let shiftRegion = $state('');
-  let shiftParty = $state('');
+  let shiftSubject = $state('');
   let shiftValue = $state(10);
+
+  const shiftSubjects = $derived.by<PreviewSubject[]>(() => {
+    if (kind === 'presidential') {
+      const list = campaign.presidential.registered
+        ? registerCandidates(campaign.presidential.registered, data.parties)
+        : defaultCandidates(data.parties, data.people);
+      return list.map((candidate) => {
+        const person = data.people.find((p) => p.id === candidate.personId);
+        const party = candidate.partyId ? data.parties.find((p) => p.id === candidate.partyId) : undefined;
+        return {
+          id: candidate.personId,
+          name: person ? (party ? `${person.name} (${party.name})` : person.name) : candidate.personId,
+          color: party?.color ?? '#8a8f94',
+          partyId: candidate.partyId,
+        };
+      });
+    }
+    return parties.map((party) => ({ id: party.id, name: party.name, color: party.color }));
+  });
+
+  const capitalId = $derived(data.regions.find((region) => region.isCapital)?.id ?? null);
 
   $effect(() => {
     if (!data.regions.some((region) => region.id === shiftRegion)) shiftRegion = data.regions[0]?.id ?? '';
-    if (!parties.some((party) => party.id === shiftParty)) shiftParty = parties[0]?.id ?? '';
+    if (!shiftSubjects.some((subject) => subject.id === shiftSubject)) shiftSubject = shiftSubjects[0]?.id ?? '';
   });
+
+  const regionalPreviews = $derived(
+    computeRegionalLeaderPreviews({
+      kind,
+      regions: data.regions,
+      subjects: shiftSubjects,
+      godMode,
+      preview: shiftRegion && shiftSubject && shiftValue !== 0 ? { regionId: shiftRegion, subjectId: shiftSubject, delta: shiftValue } : null,
+    }),
+  );
+
+  function subjectInfo(id: string): { name: string; color: string } {
+    const match = shiftSubjects.find((s) => s.id === id);
+    if (match) return { name: match.name, color: match.color };
+    const party = data.parties.find((p) => p.id === id);
+    if (party) return { name: party.name, color: party.color };
+    const person = data.people.find((p) => p.id === id);
+    if (person) {
+      const led = data.parties.find((p) => p.leaderId === id);
+      return { name: person.name, color: led?.color ?? '#8a8f94' };
+    }
+    return { name: id, color: '#8a8f94' };
+  }
 
   function setGodMode(next: GodMode): void {
     if (kind === 'parliament') campaign.setChamber('parliament', { ...campaign.parliament, godMode: next });
@@ -180,30 +229,74 @@
   </div>
 
   <h3>Зсув у регіоні</h3>
+  <p class="faint hint shift-hint">{app.t('shiftMap.previewHint')}</p>
   <div class="shift">
-    <select class="input" bind:value={shiftRegion} aria-label="Регіон">
-      {#each data.regions as region (region.id)}<option value={region.id}>{region.name}</option>{/each}
-    </select>
-    <select class="input" bind:value={shiftParty} aria-label="Партія">
-      {#each parties as party (party.id)}<option value={party.id}>{party.name}</option>{/each}
+    <RegionalShiftMap
+      regions={data.regions}
+      shapes={data.shapes}
+      viewBox={data.mapViewBox}
+      previews={regionalPreviews}
+      bind:selectedId={shiftRegion}
+      {capitalId}
+    />
+    <select
+      class="input"
+      bind:value={shiftSubject}
+      aria-label={kind === 'presidential' ? app.t('shiftMap.subjectCandidate') : app.t('shiftMap.subjectParty')}
+    >
+      {#each shiftSubjects as subject (subject.id)}
+        <option value={subject.id}>{subject.name}</option>
+      {/each}
     </select>
     <label class="slider">
-      <span>Зсув, п. п.</span>
+      <span>{app.t('shiftMap.deltaLabel')}</span>
       <input type="range" min="-30" max="30" step="1" bind:value={shiftValue} />
       <span class="num value">{fmtSigned(shiftValue)}</span>
     </label>
-    <button class="btn" type="button" disabled={!shiftRegion || !shiftParty || shiftValue === 0} onclick={() => setGodMode(setRegionShift(godMode, shiftRegion, shiftParty, shiftValue))}>Застосувати</button>
+    <button
+      class="btn btn-primary"
+      type="button"
+      disabled={!shiftRegion || !shiftSubject || shiftValue === 0}
+      onclick={() => setGodMode(setRegionShift(godMode, shiftRegion, shiftSubject, shiftValue))}
+    >
+      {app.t('shiftMap.apply')}
+    </button>
   </div>
   {#if shifts.length > 0}
-    <ul class="shifts">
-      {#each shifts as shift (`${shift.regionId}:${shift.partyId}`)}
-        <li>
-          <span>{data.regions.find((region) => region.id === shift.regionId)?.name ?? shift.regionId}: {data.parties.find((party) => party.id === shift.partyId)?.name ?? shift.partyId}</span>
-          <span class="num">{fmtSigned(shift.value)}</span>
-          <button class="btn btn-quiet" type="button" onclick={() => setGodMode(setRegionShift(godMode, shift.regionId, shift.partyId, 0))}>Прибрати</button>
-        </li>
-      {/each}
-    </ul>
+    <div class="shifts-block">
+      <div class="faint shifts-title">{app.t('shiftMap.activeList')}</div>
+      <ul class="shifts">
+        {#each shifts as shift (`${shift.regionId}:${shift.partyId}`)}
+          {@const info = subjectInfo(shift.partyId)}
+          <li>
+            <button
+              type="button"
+              class="shift-item-btn"
+              onclick={() => {
+                shiftRegion = shift.regionId;
+                if (shiftSubjects.some((s) => s.id === shift.partyId)) shiftSubject = shift.partyId;
+                shiftValue = shift.value;
+              }}
+            >
+              <span class="shift-dot" style:background={info.color}></span>
+              <span class="shift-text">
+                {data.regions.find((region) => region.id === shift.regionId)?.name ?? shift.regionId}: {info.name}
+              </span>
+            </button>
+            <span class="num" class:pos={shift.value > 0} class:neg={shift.value < 0}>{fmtSigned(shift.value)}</span>
+            <button
+              class="btn btn-icon btn-quiet remove-shift"
+              type="button"
+              title={app.t('shiftMap.removeShift')}
+              aria-label={app.t('shiftMap.removeShift')}
+              onclick={() => setGodMode(setRegionShift(godMode, shift.regionId, shift.partyId, 0))}
+            >
+              <Icon name="close" size={14} />
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </div>
   {/if}
 </section>
 
@@ -280,24 +373,80 @@
     font-size: var(--fs-xs);
   }
 
+  .shift-hint {
+    margin-bottom: var(--sp-2);
+  }
+
   .shift {
     display: grid;
     gap: var(--sp-2);
   }
 
+  .shifts-block {
+    margin-top: var(--sp-3);
+  }
+
+  .shifts-title {
+    margin-bottom: var(--sp-1);
+    font-size: var(--fs-xs);
+  }
+
   .shifts {
-    margin: var(--sp-3) 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .shifts li {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 54px auto;
+    grid-template-columns: minmax(0, 1fr) 50px auto;
     align-items: center;
     gap: var(--sp-2);
     padding: var(--sp-1) 0;
     border-bottom: 1px solid var(--line);
-    font-size: var(--fs-sm);
+    font-size: var(--fs-xs);
+  }
+
+  .shift-item-btn {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .shift-item-btn:hover .shift-text {
+    text-decoration: underline;
+  }
+
+  .shift-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .shift-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pos {
+    color: var(--ok);
+  }
+
+  .neg {
+    color: var(--alert);
+  }
+
+  .remove-shift {
+    min-width: 24px;
+    min-height: 24px;
   }
 </style>

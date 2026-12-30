@@ -450,3 +450,32 @@ pub async fn set_app_settings(app: AppHandle, settings: Value) -> AppResult<()> 
     fs::rename(&temp, &path)?;
     Ok(())
 }
+
+/// Атомарно записує текстовий файл (наприклад, .zenscenario) за шляхом, який обрав користувач у діалозі ОС.
+#[tauri::command]
+pub async fn save_text_file(path: String, contents: String) -> AppResult<()> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() || trimmed.contains('\0') {
+        return fail("Некоректний шлях до файлу");
+    }
+    let target = std::path::Path::new(trimmed);
+    let parent = match target.parent() {
+        Some(dir) if !dir.as_os_str().is_empty() => dir,
+        _ => return fail("Не вдалося визначити папку для збереження файлу"),
+    };
+    if !parent.is_dir() {
+        return fail("Вибрана папка не існує");
+    }
+    let stamp = worlds::now_ms();
+    let pid = std::process::id();
+    let temp = parent.join(format!(".zenlandia-save-{pid}-{stamp}.tmp"));
+    if let Err(err) = fs::write(&temp, contents.as_bytes()) {
+        let _ = fs::remove_file(&temp);
+        return Err(err.into());
+    }
+    if let Err(err) = fs::rename(&temp, target) {
+        let _ = fs::remove_file(&temp);
+        return Err(err.into());
+    }
+    Ok(())
+}

@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Дозволи головного вікна",
   "windows": ["main"],
-  "permissions": ["core:default", "updater:default", "process:allow-restart"]
+  "permissions": ["core:default", "updater:default", "process:allow-restart", "dialog:allow-save", "dialog:allow-open"]
 }

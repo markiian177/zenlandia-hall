@@ -1,7 +1,7 @@
 {
   "name": "zenlandia-hall",
   "private": true,
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Зал підрахунку — симулятор виборів Зенляндії (Tauri 2 + Svelte 5 + SQLite)",
   "type": "module",
   "engines": {
@@ -22,6 +22,7 @@
     "@fontsource/ibm-plex-sans-condensed": "^5.0.0",
     "@fontsource/pt-serif": "^5.0.0",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1"
   },
