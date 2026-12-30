@@ -9,8 +9,10 @@ import {
   formatBytes,
   formatUpdateError,
   isProdBuild,
+  isTauriRuntime,
   isTransientOrMissingReleaseError,
 } from '../src/lib/updater-utils.ts';
+import { isTauri } from '../src/lib/bridge.ts';
 import {
   bumpCargoToml,
   bumpPackageJson,
@@ -22,10 +24,49 @@ import {
 test('updater-utils: безпечне середовище поза Tauri та production', () => {
   // У Node-тестах import.meta.env відсутній, тож isProdBuild() має безпечно повертати false.
   assert.equal(isProdBuild(), false);
+  assert.equal(isTauriRuntime(undefined), false);
+  assert.equal(isTauriRuntime({}), false);
+  assert.equal(isTauriRuntime({ __TAURI__: {} }), false);
+  assert.equal(isTauriRuntime({ __TAURI_INTERNALS__: {} }), true);
+  assert.equal(isTauriRuntime({ isTauri: true }), true);
   assert.equal(canCheckForUpdates({ isProd: false, isTauri: false }), false);
   assert.equal(canCheckForUpdates({ isProd: false, isTauri: true }), false);
   assert.equal(canCheckForUpdates({ isProd: true, isTauri: false }), false);
   assert.equal(canCheckForUpdates({ isProd: true, isTauri: true }), true);
+});
+
+test('bridge.isTauri: коректно працює поза Tauri і з моком __TAURI_INTERNALS__', () => {
+  const g = globalThis as unknown as { window?: Record<string, unknown>; isTauri?: unknown };
+  const prevWindow = g.window;
+  const prevIsTauri = g.isTauri;
+  try {
+    delete g.window;
+    delete g.isTauri;
+    assert.equal(isTauri(), false);
+
+    g.window = {};
+    assert.equal(isTauri(), false);
+
+    // Імітація Tauri 2 без withGlobalTauri (є лише __TAURI_INTERNALS__)
+    g.window = { __TAURI_INTERNALS__: {} };
+    assert.equal(isTauri(), true);
+
+    // Імітація офіційного глобального прапорця Tauri 2
+    g.window = {};
+    g.isTauri = true;
+    assert.equal(isTauri(), true);
+  } finally {
+    if (prevWindow === undefined) delete g.window;
+    else g.window = prevWindow;
+    if (prevIsTauri === undefined) delete g.isTauri;
+    else g.isTauri = prevIsTauri;
+  }
+});
+
+test('updater-utils: isProdBuild звертається напряму до import.meta.env.PROD для статичної підстановки Vite', () => {
+  const src = readFileSync('src/lib/updater-utils.ts', 'utf8');
+  assert.match(src, /import\.meta\.env\.PROD\s*===\s*true/);
+  assert.doesNotMatch(src, /const\s+meta\s*=\s*import\.meta/);
 });
 
 test('updater-utils: обчислення прогресу та форматування байтів і помилок', () => {
@@ -48,7 +89,9 @@ test('updater-utils: обчислення прогресу та форматув
   assert.match(formatUpdateError('404 not found', 'uk'), /релізи/);
   assert.match(formatUpdateError('404 not found', 'en'), /releases/i);
   assert.match(formatUpdateError('network offline', 'uk'), /з’єднання/);
-  assert.match(formatUpdateError('Bad signature', 'en'), /Bad signature/);
+  assert.match(formatUpdateError('Invalid signature', 'uk'), /підпис/);
+  assert.match(formatUpdateError('Invalid signature', 'en'), /signature/i);
+  assert.match(formatUpdateError('Some unexpected failure', 'en'), /Some unexpected failure/);
 });
 
 test('bump-version: валідація SemVer і оновлення окремих файлів', () => {

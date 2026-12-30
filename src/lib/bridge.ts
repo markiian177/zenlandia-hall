@@ -1,9 +1,9 @@
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, isTauri as coreIsTauri } from '@tauri-apps/api/core';
 import type { SqlParam, Statement } from './db-types.ts';
 
 /** Чи запущено застосунок усередині Tauri (а не у звичайному браузері). */
 export function isTauri(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+  return (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) || coreIsTauri();
 }
 
 export interface WorldInfo {
