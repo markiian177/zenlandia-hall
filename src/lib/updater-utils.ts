@@ -7,11 +7,26 @@ export interface UpdateEnvironment {
 
 /**
  * Безпечно визначає, чи код зібрано у production-режимі Vite.
- * Не кидає помилок у Node-тестах, де `import.meta.env` відсутній.
+ * Звертається безпосередньо до `import.meta.env.PROD`, щоб Vite статично підставив `true`/`false`
+ * у production/dev-збірках (без псевдонімів чи optional chaining).
+ * У Node-тестах `import.meta.env` відсутній, тому `try/catch` повертає `false`.
  */
 export function isProdBuild(): boolean {
-  const meta = import.meta as { env?: { PROD?: boolean } };
-  return meta.env?.PROD === true;
+  try {
+    return import.meta.env.PROD === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Перевіряє, чи середовище є Tauri 2 (без залежності від `withGlobalTauri` / `window.__TAURI__`).
+ * Працює і з офіційним прапорцем `isTauri`, і з `__TAURI_INTERNALS__`.
+ */
+export function isTauriRuntime(scope: unknown = typeof window !== 'undefined' ? window : undefined): boolean {
+  if (!scope || typeof scope !== 'object') return false;
+  const target = scope as { __TAURI_INTERNALS__?: unknown; isTauri?: unknown };
+  return '__TAURI_INTERNALS__' in target || target.isTauri === true;
 }
 
 /**
@@ -59,6 +74,11 @@ export function formatUpdateError(error: unknown, locale: 'uk' | 'en'): string {
   }
   if (lower.includes('timeout') || lower.includes('timed out')) {
     return locale === 'uk' ? 'Час очікування відповіді вичерпано.' : 'Update request timed out.';
+  }
+  if (lower.includes('signature') || lower.includes('pubkey') || lower.includes('minisign')) {
+    return locale === 'uk'
+      ? 'Не вдалося перевірити цифровий підпис оновлення.'
+      : 'Failed to verify the update signature.';
   }
   if (raw.trim().length > 0) return raw;
   return locale === 'uk' ? 'Невідома помилка оновлення.' : 'Unknown update error.';
