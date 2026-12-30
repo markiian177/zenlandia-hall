@@ -51,7 +51,7 @@ tests/             тести на node:test
 docs/              архітектура, схема, сід, історія розробки в AI Studio
 ```
 
-Правила проєкту: Svelte 5 лише з рунами (`compilerOptions.runes: true`), без заглушок і прихованих `TODO`, доменна
+Правила проєкту: Svelte 5 лише з рунами (`compilerOptions.runes: true`), без заглушок та прихованих `TODO`, доменна
 логіка тільки в `src/engine`, доступ до бази тільки через `src/lib/bridge.ts`.
 
 ## Документи
