@@ -1,0 +1,15 @@
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+*.log
+.DS_Store
+node_modules/
+dist/
+src-tauri/target/
+docs/history/
+repomix-output.*
+.geminiignore
+.rooignore
+*.key
+*.key.pub

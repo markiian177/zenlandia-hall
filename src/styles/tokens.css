@@ -1,0 +1,121 @@
+/* Дизайн-токени «Залу підрахунку».
+   Два контексти одного інтерфейсу: «Нічна зміна» (робота з даними наживо) і «Денна зміна / Протокол» (документ).
+   Режими держави змінюють лише токени (data-regime), а не окремі компоненти. */
+
+:root {
+  /* Типографіка: умовна ширина для інтерфейсу, моноширинний для чисел, антиква для документів. */
+  --font-ui: 'IBM Plex Sans Condensed', 'Arial Narrow', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --font-doc: 'PT Serif', Georgia, 'Times New Roman', serif;
+
+  --fs-xs: 0.78rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 0.97rem;
+  --fs-lg: 1.15rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 2.1rem;
+  --fs-3xl: 3.4rem;
+
+  /* Сітка 8 px */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+
+  --r-1: 2px;
+  --r-2: 4px;
+
+  --t-fast: 120ms;
+  --t-mid: 220ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --rail-width: 232px;
+  --status-height: 32px;
+
+  --frame-width: 0px;
+}
+
+/* Нічна зміна (типова) */
+:root,
+[data-theme='night'] {
+  color-scheme: dark;
+  --bg: #0e1114;
+  --bg-sunk: #0a0d0f;
+  --surface: #151a1e;
+  --raised: #1c2227;
+  --raised-2: #252d33;
+  --line: #2a3238;
+  --line-strong: #3b464e;
+  --text: #e8e4d8;
+  --text-2: #a2aaae;
+  --text-3: #7b858b;
+  --accent: #f2a93b;
+  --accent-ink: #17110a;
+  --accent-soft: rgba(242, 169, 59, 0.14);
+  --ok: #5fb878;
+  --alert: #e5583f;
+  --alert-soft: rgba(229, 88, 63, 0.16);
+  --scrim: rgba(5, 7, 9, 0.72);
+  --div-pos: #4a9be0;
+  --div-neg: #e8823a;
+  --nodata: #394249;
+  --frame-color: var(--accent);
+}
+
+/* Денна зміна / Протокол */
+[data-theme='day'] {
+  color-scheme: light;
+  --bg: #f1ede2;
+  --bg-sunk: #e7e1d2;
+  --surface: #f7f4ec;
+  --raised: #fbf9f3;
+  --raised-2: #ffffff;
+  --line: #d5cebc;
+  --line-strong: #b9b19b;
+  --text: #1b1b1a;
+  --text-2: #4f4c44;
+  --text-3: #6c685d;
+  --accent: #2b4c7e;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(43, 76, 126, 0.1);
+  --ok: #2f7d4a;
+  --alert: #b3341f;
+  --alert-soft: rgba(179, 52, 31, 0.1);
+  --scrim: rgba(27, 27, 26, 0.45);
+  --div-pos: #2b6cb0;
+  --div-neg: #c0622a;
+  --nodata: #cfc8b6;
+  --frame-color: var(--accent);
+}
+
+/* Режими держави: змінюються рамка вікна та акцент. */
+[data-regime='emergency'] {
+  --frame-width: 1px;
+  --frame-color: var(--accent);
+}
+
+[data-regime='martial'] {
+  --frame-width: 2px;
+  --frame-color: var(--alert);
+}
+
+[data-theme='night'][data-regime='authoritarian'],
+:root[data-regime='authoritarian']:not([data-theme='day']) {
+  --accent: #e5583f;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(229, 88, 63, 0.16);
+  --frame-width: 3px;
+  --frame-color: var(--alert);
+}
+
+[data-theme='day'][data-regime='authoritarian'] {
+  --accent: #9b2c1d;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(155, 44, 29, 0.1);
+  --frame-width: 3px;
+  --frame-color: var(--alert);
+}
